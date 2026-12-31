@@ -2,14 +2,15 @@ import { useEffect, useState } from 'react'
 import { CalendarX, ExternalLink } from 'lucide-react'
 import { db } from './supabase'
 import { Card } from './ui'
-type Circuit = { rang: number; km: number; denivele: number; roadbook: string; openrunner_url: string }
-type Ev = { id: string; date: string; heure_depart: string; fiche: { titre: string; circuits: Circuit[] } }
+import Medias from './Medias'
+import type { Fiche } from './commun'
+type Ev = { id: string; date: string; heure_depart: string; fiche: Fiche }
 const jour = (d: Date) => d.toLocaleDateString('sv-SE')
 export default function Sorties() {
-  const [evs, setEvs] = useState<Ev[]>(); const [err, setErr] = useState(false)
+  const [vue, setVue] = useState(''); const [evs, setEvs] = useState<Ev[]>(); const [err, setErr] = useState(false)
   useEffect(() => {
     const fin = new Date(); fin.setMonth(fin.getMonth() + 1)
-    db.from('evenements').select('id,date,heure_depart,fiche:fiches(titre,circuits(*))')
+    db.from('evenements').select('id,date,heure_depart,fiche:fiches(*,circuits(*))')
       .eq('publie', true).gte('date', jour(new Date())).lte('date', jour(fin)).order('date')
       .then(({ data, error }) => error ? setErr(true) : setEvs(data as unknown as Ev[]))
   }, [])
@@ -24,6 +25,8 @@ export default function Sorties() {
       {c.map(x => <details key={x.rang}><summary className="cursor-pointer py-2">{x.km} km</summary>
         <p className="text-sm">{x.roadbook}</p>
         <a className="inline-flex items-center gap-1 py-2 text-blue-700 underline" href={x.openrunner_url} target="_blank" rel="noreferrer">OpenRunner <ExternalLink size={14} aria-hidden /></a></details>)}
+      <button aria-expanded={vue === ev.id} className="min-h-11 rounded-md border border-slate-200" onClick={() => setVue(vue === ev.id ? '' : ev.id)}>{vue === ev.id ? 'Masquer la carte' : 'Voir la carte'}</button>
+      {vue === ev.id && <Medias fiche={ev.fiche} />}
     </Card>
   })}</>
 }

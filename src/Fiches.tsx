@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { db } from './supabase'
 import { Button } from './ui'
+import { lireGpx } from './gpx'
 import { carte, champ, max, simple, tri, type Fiche } from './commun'
 
 export default function Fiches() {
@@ -22,12 +23,12 @@ export default function Fiches() {
   const vues = fiches?.filter(f => simple(f.titre).includes(simple(q.titre))
       && max(f, 'km') >= Number(q.km) && max(f, 'denivele') >= Number(q.dp)
       && (q.texte.length < 3 || f.circuits.some(c => simple(c.roadbook).includes(simple(q.texte)))))
-    .sort((a, b) => q.ordre === 'titre' ? a.titre.localeCompare(b.titre) : max(a, q.ordre as 'km') - max(b, q.ordre as 'km'))
+    .sort((a, b) => q.ordre === 'titre' ? a.titre.localeCompare(b.titre, 'fr', { numeric: true }) : max(a, q.ordre as 'km') - max(b, q.ordre as 'km'))
   const filtre = (k: keyof typeof q, label: string, type = 'text') =>
     <input aria-label={label} placeholder={label} type={type} className={champ} value={q[k]} onChange={e => setQ({ ...q, [k]: e.target.value })} />
   return <>
     <Button onClick={() => setEdit('nouvelle')}>Nouvelle fiche</Button>
-    <div className="grid grid-cols-2 gap-2">{filtre('titre', 'Titre')}{filtre('texte', 'Roadbook (3 lettres)')}{filtre('km', 'Km minimum', 'number')}{filtre('dp', 'D+ minimum', 'number')}
+    <div className="grid grid-cols-2 gap-2">{filtre('titre', 'Fiche (USCV-…)')}{filtre('texte', 'Roadbook (3 lettres)')}{filtre('km', 'Km minimum', 'number')}{filtre('dp', 'D+ minimum', 'number')}
       <select aria-label="Trier par" className={champ} value={q.ordre} onChange={e => setQ({ ...q, ordre: e.target.value })}>
         <option value="titre">Tri : titre</option><option value="km">Tri : km</option><option value="denivele">Tri : D+</option></select></div>
     <p role="status">{msg}</p>
@@ -55,6 +56,17 @@ function Edition({ fiche, fin }: { fiche?: Fiche; fin: () => void }) {
     if (error) throw error
     return chemin
   }
+  async function remplir(input: HTMLInputElement, rang: number) {
+    const f = input.files?.[0]; if (!f || !input.form) return
+    const g = lireGpx(await f.text())
+    const nom = `${g.nom} ${f.name}`.match(/USCV-(\d+)(?:-(\d+))?/i)
+    const c = (n: string) => input.form!.elements.namedItem(n) as HTMLInputElement
+    if (g.trace.length) { c('km' + rang).value = String(g.km); if (g.dp) c('dp' + rang).value = String(g.dp) }
+    if (nom) c('titre').value = 'USCV-' + nom[1]
+    setMsg(!g.trace.length ? 'Ce fichier ne contient aucune trace.'
+      : nom?.[2] && Number(nom[2]) !== rang ? `Attention : ce GPX est le circuit ${nom[2]}, placé dans le circuit ${rang}.`
+      : 'Km et D+ préremplis depuis le GPX : vérifiez-les.')
+  }
   async function sauver(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); setBusy(true); setMsg('')
     const d = new FormData(e.currentTarget)
@@ -77,7 +89,7 @@ function Edition({ fiche, fin }: { fiche?: Fiche; fin: () => void }) {
     } catch (err) { setMsg('Échec : ' + (err as Error).message); setBusy(false) }
   }
   return <form onSubmit={sauver} className="grid gap-4">
-    <label>Titre (communes)<input name="titre" required defaultValue={fiche?.titre} className={champ} /></label>
+    <label>Numéro de fiche<input name="titre" required pattern="USCV-[0-9]+" placeholder="USCV-34" defaultValue={fiche?.titre} className={champ} /></label>
     <label>Capture OpenRunner<input name="capture" type="file" accept="image/*" className="block" /></label>
     {Array.from({ length: n }, (_, i) => { const rang = i + 1; const c = fiche?.circuits.find(x => x.rang === rang)
       return <fieldset key={rang} className={carte}><legend className="font-semibold">Circuit {rang}</legend>
@@ -85,7 +97,7 @@ function Edition({ fiche, fin }: { fiche?: Fiche; fin: () => void }) {
         <label>Dénivelé (m)<input name={'dp' + rang} type="number" required defaultValue={c?.denivele} className={champ} /></label>
         <label>Lien OpenRunner<input name={'url' + rang} type="url" pattern="https://.*" required defaultValue={c?.openrunner_url} className={champ} /></label>
         <label>Roadbook<textarea name={'rb' + rang} rows={4} required defaultValue={c?.roadbook} className={champ} /></label>
-        <label>GPX (facultatif){c?.gpx_path && ' : déjà enregistré'}<input name={'gpx' + rang} type="file" accept=".gpx" className="block" /></label>
+        <label>GPX (facultatif){c?.gpx_path && ' : déjà enregistré'}<input name={'gpx' + rang} type="file" accept=".gpx" className="block" onChange={e => remplir(e.target, rang)} /></label>
       </fieldset> })}
     <div className="flex gap-4">{n < 3 && <button type="button" onClick={() => setN(n + 1)}>+ circuit</button>}
       {n > 1 && <button type="button" onClick={() => setN(n - 1)}>Retirer le dernier</button>}</div>
