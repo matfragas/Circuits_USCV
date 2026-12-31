@@ -7,6 +7,7 @@ import Auth from './Auth'
 import Sorties from './Sorties'
 import Fiches from './Fiches'
 import Agenda from './Agenda'
+import MonAgenda from './MonAgenda'
 import './index.css'
 const pages = { Sorties, Fiches, Agenda }
 function App() {
@@ -28,7 +29,7 @@ function App() {
       {s && <button aria-label="Se déconnecter" className="p-3" onClick={() => db.auth.signOut()}><LogOut /></button>}</header>
     {s && admin && !mdp && <nav className="flex gap-2">{(Object.keys(pages) as (keyof typeof pages)[]).map(p =>
       <button key={p} aria-current={p === page} onClick={() => setPage(p)} className="min-h-11 flex-1 rounded-md border border-slate-200 aria-[current=true]:bg-blue-100">{p}</button>)}</nav>}
-    {s === undefined ? <p>Chargement…</p> : !s ? <Auth /> : mdp ? <Auth initial="nouveau" done={() => setMdp(false)} /> : <Page />}
+    {s === undefined ? <p>Chargement…</p> : !s ? <Auth /> : mdp ? <Auth initial="nouveau" done={() => setMdp(false)} /> : <><Page />{page === 'Sorties' && <MonAgenda id={s.user.id} />}</>}
   </main>
 }
 createRoot(document.getElementById('root')!).render(<App />)
