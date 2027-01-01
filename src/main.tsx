@@ -7,6 +7,7 @@ import Auth from './Auth'
 import Sorties from './Sorties'
 import Fiches from './Fiches'
 import Agenda from './Agenda'
+import Detail from './Detail'
 import MonAgenda from './MonAgenda'
 import './index.css'
 const pages = { Sorties, Fiches, Agenda }
@@ -32,4 +33,5 @@ function App() {
     {s === undefined ? <p>Chargement…</p> : !s ? <Auth /> : mdp ? <Auth initial="nouveau" done={() => setMdp(false)} /> : <><Page />{page === 'Sorties' && <MonAgenda id={s.user.id} />}</>}
   </main>
 }
-createRoot(document.getElementById('root')!).render(<App />)
+const detail = new URLSearchParams(location.search).get('detail')
+createRoot(document.getElementById('root')!).render(detail ? <Detail id={detail} /> : <App />)
