@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { db } from './supabase'
 import { Button } from './ui'
+import { creerPdf } from './pdf'
 import { carte, champ, max, simple, tri, type Fiche } from './commun'
 type Ev = { id: string; date: string; heure_depart: string; publie: boolean; fiche: Fiche }
 const titre = (e: Ev) => {
@@ -43,6 +44,7 @@ export default function Agenda() {
       <article key={e.id} className={carte}>
         <label className="flex gap-3"><input type="checkbox" checked={sel.includes(e.id)} onChange={() => setSel(sel.includes(e.id) ? sel.filter(i => i !== e.id) : [...sel, e.id])} />
           <span><b>{titre(e)}</b><br />{e.fiche.titre} · {e.publie ? '✅ Publié' : 'Non publié'}</span></label>
-        <button className="justify-self-start text-sm underline" onClick={() => retirer(e)}>Retirer</button></article>)}
+        <div className="flex gap-2"><Button onClick={() => { setMsg('Création du PDF…'); creerPdf(e.date, e.heure_depart, e.fiche).then(() => setMsg(e.fiche.capture_path ? 'PDF créé.' : 'PDF créé sans carte : ajoutez une capture à la fiche.'), () => setMsg('Le PDF n’a pas pu être créé.')) }}>PDF</Button>
+        <button className="min-h-11 px-3 text-sm underline" onClick={() => retirer(e)}>Retirer</button></div></article>)}
   </>
 }

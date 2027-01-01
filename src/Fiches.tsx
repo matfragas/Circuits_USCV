@@ -13,6 +13,25 @@ export default function Fiches() {
     if (error) setMsg(error.message); else setFiches(data as Fiche[])
   }
   useEffect(() => { charger() }, [])
+  async function importerCartes(input: HTMLInputElement) {
+    const images = [...(input.files ?? [])]; if (!images.length) return
+    setMsg('Import en cours…')
+    const { data: evs, error } = await db.from('evenements').select('date,fiche_id')
+    if (error) { setMsg(error.message); return }
+    const echecs: string[] = []
+    for (const f of images) {
+      // la date du nom de fichier d'abord, le numéro de fiche ensuite
+      const date = f.name.match(/\d{4}-\d{2}-\d{2}/)?.[0]
+      const num = f.name.match(/USCV-\d+/i)?.[0].toUpperCase()
+      const id = evs.find(e => e.date === date)?.fiche_id ?? fiches?.find(x => x.titre === num)?.id
+      if (!id) { echecs.push(f.name); continue }
+      const envoi = await db.storage.from('fichiers').upload(`${id}/capture`, f, { upsert: true })
+      const maj = envoi.error ?? (await db.from('fiches').update({ capture_path: `${id}/capture` }).eq('id', id)).error
+      if (maj) echecs.push(f.name)
+    }
+    setMsg(`${images.length - echecs.length} carte(s) importée(s).` + (echecs.length ? ' Non rattachées : ' + echecs.join(', ') : ''))
+    input.value = ''; charger()
+  }
   async function programmer(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); const d = new FormData(e.currentTarget)
     const { error } = await db.from('evenements').insert({ fiche_id: prog!.id, date: d.get('date'), heure_depart: d.get('heure') })
@@ -28,6 +47,7 @@ export default function Fiches() {
     <input aria-label={label} placeholder={label} type={type} className={champ} value={q[k]} onChange={e => setQ({ ...q, [k]: e.target.value })} />
   return <>
     <Button onClick={() => setEdit('nouvelle')}>Nouvelle fiche</Button>
+    <label className={carte}>Importer des cartes<input type="file" accept="image/*" multiple onChange={e => importerCartes(e.target)} /></label>
     <div className="grid grid-cols-2 gap-2">{filtre('titre', 'Fiche (USCV-…)')}{filtre('texte', 'Roadbook (3 lettres)')}{filtre('km', 'Km minimum', 'number')}{filtre('dp', 'D+ minimum', 'number')}
       <select aria-label="Trier par" className={champ} value={q.ordre} onChange={e => setQ({ ...q, ordre: e.target.value })}>
         <option value="titre">Tri : titre</option><option value="km">Tri : km</option><option value="denivele">Tri : D+</option></select></div>
